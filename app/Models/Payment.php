@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Payment extends Model
 {
@@ -12,19 +15,37 @@ class Payment extends Model
     protected $fillable = [
         'bill_id',
         'user_id',
-        'payment_date',
         'amount',
+        'payment_method',
         'proof_file',
+        'payment_date',
         'status',
     ];
 
-    public function bill()
+    protected function casts(): array
+    {
+        return [
+            'payment_date' => 'datetime',
+        ];
+    }
+
+    public function bill(): BelongsTo
     {
         return $this->belongsTo(Bill::class);
     }
 
-    public function user()
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function verifications(): HasMany
+    {
+        return $this->hasMany(PaymentVerification::class);
+    }
+
+    public function latestVerification(): HasOne
+    {
+        return $this->hasOne(PaymentVerification::class)->latestOfMany();
     }
 }

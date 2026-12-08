@@ -18,7 +18,7 @@ class PaymentFlowTest extends TestCase
 
     public function test_alur_lengkap_pembayaran_transfer_dan_verifikasi_owner(): void
     {
-        Storage::fake('local');
+        Storage::fake('public');
 
         // 1. Buat Data Uji Secara Eksplisit
         $owner = User::create([

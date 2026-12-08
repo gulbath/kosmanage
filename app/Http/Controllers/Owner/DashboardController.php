@@ -10,18 +10,15 @@ use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    /**
-     * Menampilkan dashboard utama portal owner.
-     */
     public function index(Request $request)
     {
         /** @var \App\Models\User $user */
         $user = $request->user();
 
-        // Ambil data statistik untuk dashboard owner
         $totalRooms = Room::count();
         $occupiedRooms = Occupancy::where('status', 'active')->count();
-        $unpaidBillsCount = Bill::where('status', 'unpaid')->count();
+        $pendingBookingsCount = Occupancy::where('status', 'pending')->count();
+        $unpaidBillsCount = Bill::whereIn('status', ['unpaid', 'overdue'])->count();
         $pendingPaymentsCount = Bill::where('status', 'pending')->count();
 
         $recentBills = Bill::with(['occupancy.room', 'user'])->latest()->take(5)->get();
@@ -30,6 +27,7 @@ class DashboardController extends Controller
             'user',
             'totalRooms',
             'occupiedRooms',
+            'pendingBookingsCount',
             'unpaidBillsCount',
             'pendingPaymentsCount',
             'recentBills'

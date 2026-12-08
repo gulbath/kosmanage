@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Owner;
 
 use App\Http\Controllers\Controller;
 use App\Models\Occupancy;
-use Illuminate\Http\Request;
+use App\Models\Room;
+use App\Services\ActivityLogger;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 class BookingApprovalController extends Controller
 {
-    /**
-     * Menampilkan daftar pengajuan booking yang membutuhkan konfirmasi.
-     */
     public function index()
     {
         $pendingBookings = Occupancy::with(['user', 'room'])
@@ -21,29 +21,52 @@ class BookingApprovalController extends Controller
         return view('owner.bookings.index', compact('pendingBookings'));
     }
 
-    /**
-     * Menyetujui booking kamar dan mengubah status kamar menjadi occupied.
-     */
-    public function approve(Occupancy $occupancy)
+    public function approve(Occupancy $occupancy): RedirectResponse
     {
-        // 1. Ubah status hunian tenant menjadi 'active'
-        $occupancy->update(['status' => 'active']);
+        return DB::transaction(function () use ($occupancy) {
+            $lockedOccupancy = Occupancy::lockForUpdate()->findOrFail($occupancy->id);
 
-        // 2. Ubah status kamar menjadi 'occupied' (Terisi)
-        if ($occupancy->room) {
-            $occupancy->room->update(['status' => 'occupied']);
-        }
+            if ($lockedOccupancy->status !== 'pending') {
+                return back()->with('error', 'Pengajuan booking ini sudah diproses sebelumnya.');
+            }
 
-        return back()->with('success', 'Pengajuan booking disetujui! Kamar resmi bertanda Terisi.');
+            $room = Room::lockForUpdate()->find($lockedOccupancy->room_id);
+
+            if (! $room || $room->status !== 'available') {
+                return back()->with('error', 'Kamar ini sudah tidak tersedia.');
+            }
+
+            $lockedOccupancy->update(['status' => 'active']);
+            $room->update(['status' => 'occupied']);
+
+            // Tolak otomatis pengajuan pending lain untuk kamar yang sama
+            Occupancy::where('room_id', $room->id)
+                ->where('id', '!=', $lockedOccupancy->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'rejected']);
+
+            ActivityLogger::log('Menyetujui pengajuan booking', $lockedOccupancy, [
+                'room_number' => $room->room_number,
+                'user_id' => $lockedOccupancy->user_id,
+            ]);
+
+            return back()->with('success', 'Pengajuan booking disetujui! Kamar resmi bertanda Terisi.');
+        });
     }
 
-    /**
-     * Menolak booking kamar.
-     */
-    public function reject(Occupancy $occupancy)
+    public function reject(Occupancy $occupancy): RedirectResponse
     {
+        if ($occupancy->status !== 'pending') {
+            return back()->with('error', 'Pengajuan booking ini sudah diproses sebelumnya.');
+        }
+
         $occupancy->update(['status' => 'rejected']);
-        
+
+        ActivityLogger::log('Menolak pengajuan booking', $occupancy, [
+            'room_id' => $occupancy->room_id,
+            'user_id' => $occupancy->user_id,
+        ]);
+
         return back()->with('success', 'Pengajuan booking telah ditolak.');
     }
 }

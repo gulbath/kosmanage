@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Bill extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'bill_number',
@@ -21,37 +24,33 @@ class Bill extends Model
         'status',
     ];
 
-    /**
-     * Accessor untuk menghasilkan teks periode (contoh: "Desember 2026")
-     */
-    public function getPeriodAttribute()
+    protected function casts(): array
+    {
+        return [
+            'due_date' => 'date',
+        ];
+    }
+
+    public function getPeriodAttribute(): string
     {
         if ($this->period_month && $this->period_year) {
             return Carbon::createFromDate($this->period_year, $this->period_month, 1)->translatedFormat('F Y');
         }
+
         return '-';
     }
 
-    /**
-     * Relasi ke model Occupancy (Hunian)
-     */
-    public function occupancy()
+    public function occupancy(): BelongsTo
     {
         return $this->belongsTo(Occupancy::class);
     }
 
-    /**
-     * Relasi ke model User (Penyewa)
-     */
-    public function user()
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    /**
-     * Relasi ke model Payment (Pembayaran)
-     */
-    public function payments()
+    public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
     }

@@ -33,7 +33,7 @@ class RoomManagementTest extends TestCase
 
         $response = $this->post(route('owner.rooms.store'), [
             'room_number' => 'K-101',
-            'type' => 'Deluxe AC',
+            'type' => 'Deluxe Room',
             'price' => 1500000,
             'status' => 'available',
         ]);
@@ -41,6 +41,7 @@ class RoomManagementTest extends TestCase
         $response->assertRedirect(route('owner.rooms.index'));
         $this->assertDatabaseHas('rooms', [
             'room_number' => 'K-101',
+            'type' => 'Deluxe Room',
             'price' => 1500000,
         ]);
     }

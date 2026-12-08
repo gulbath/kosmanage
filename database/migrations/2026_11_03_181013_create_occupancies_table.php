@@ -15,7 +15,7 @@ return new class extends Migration
             $table->bigInteger('agreed_price');
             $table->date('start_date');
             $table->date('end_date')->nullable();
-            $table->enum('status', ['active', 'finished'])->default('active');
+            $table->enum('status', ['pending', 'active', 'finished', 'rejected'])->default('active');
             $table->timestamps();
             $table->softDeletes();
 

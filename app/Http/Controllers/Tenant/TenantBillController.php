@@ -5,32 +5,25 @@ namespace App\Http\Controllers\Tenant;
 use App\Http\Controllers\Controller;
 use App\Models\Bill;
 use App\Models\Payment;
+use App\Services\ActivityLogger;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class TenantBillController extends Controller
 {
-    /**
-     * Menampilkan daftar tagihan tenant.
-     */
-    public function index(Request $request)
+    public function index()
     {
-        $userId = Auth::id();
-        
-        $bills = Bill::where('user_id', $userId)
+        $bills = Bill::where('user_id', Auth::id())
             ->latest()
             ->get();
 
         return view('tenant.bills.index', compact('bills'));
     }
 
-    /**
-     * Menampilkan detail tagihan dan form pembayaran.
-     */
     public function show(Bill $bill)
     {
-        // Pastikan tenant hanya bisa mengakses tagihan miliknya sendiri
         if ($bill->user_id !== Auth::id()) {
             abort(403);
         }
@@ -40,37 +33,39 @@ class TenantBillController extends Controller
         return view('tenant.bills.show', compact('bill'));
     }
 
-    /**
-     * Memproses upload bukti transfer pembayaran tagihan.
-     */
-    public function confirmPayment(Request $request, Bill $bill)
+    public function confirmPayment(Request $request, Bill $bill): RedirectResponse
     {
         if ($bill->user_id !== Auth::id()) {
             abort(403);
         }
 
+        if (! in_array($bill->status, ['unpaid', 'overdue'], true)) {
+            return back()->with('error', 'Tagihan ini sedang menunggu verifikasi atau sudah lunas.');
+        }
+
         $validated = $request->validate([
-            'proof_file' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:2048'],
-            'amount'     => ['nullable', 'numeric', 'min:0'],
+            'proof_file' => ['required', 'file', 'mimes:jpeg,png,jpg', 'max:2048'],
+            'amount' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         DB::transaction(function () use ($request, $bill, $validated) {
-            // Simpan berkas bukti transfer ke folder storage/app/public/proofs
             $proofPath = $request->file('proof_file')->store('proofs', 'public');
 
-            // Catat pengajuan pembayaran baru dengan menyertakan payment_date
-            Payment::create([
-                'bill_id'      => $bill->id,
-                'user_id'      => Auth::id(),
-                'payment_date' => now(), // <-- Mengisi tanggal pembayaran otomatis
-                'amount'       => $validated['amount'] ?? $bill->amount,
-                'proof_file'   => $proofPath,
-                'status'       => 'pending',
+            $payment = Payment::create([
+                'bill_id' => $bill->id,
+                'user_id' => Auth::id(),
+                'payment_method' => 'transfer',
+                'payment_date' => now(),
+                'amount' => $validated['amount'] ?? $bill->amount,
+                'proof_file' => $proofPath,
+                'status' => 'pending',
             ]);
 
-            // Ubah status tagihan menjadi pending (menunggu verifikasi owner)
-            $bill->update([
-                'status' => 'pending',
+            $bill->update(['status' => 'pending']);
+
+            ActivityLogger::log('Mengunggah bukti pembayaran', $payment, [
+                'bill_number' => $bill->bill_number,
+                'amount' => $payment->amount,
             ]);
         });
 

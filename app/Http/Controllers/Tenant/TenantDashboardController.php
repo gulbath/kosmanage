@@ -9,34 +9,36 @@ use Illuminate\Http\Request;
 
 class TenantDashboardController extends Controller
 {
-    /**
-     * Menampilkan halaman dashboard utama portal penyewa.
-     */
     public function index(Request $request)
     {
         /** @var \App\Models\User $user */
         $user = $request->user();
 
-        // Ambil data hunian aktif penyewa beserta informasi kamar
         $occupancy = Occupancy::with('room')
             ->where('user_id', $user->id)
             ->where('status', 'active')
             ->first();
 
-        // Ambil seluruh tagihan milik penyewa
+        $pendingBooking = $occupancy
+            ? null
+            : Occupancy::with('room')
+                ->where('user_id', $user->id)
+                ->where('status', 'pending')
+                ->latest()
+                ->first();
+
         $bills = Bill::where('user_id', $user->id)
             ->latest()
             ->get();
 
-        // Tagihan aktif (belum lunas / sedang diverifikasi)
-        $activeBill = $bills->whereIn('status', ['unpaid', 'pending'])->first();
-
-        $unpaidBillsCount = $bills->where('status', 'unpaid')->count();
+        $activeBill = $bills->whereIn('status', ['unpaid', 'overdue', 'pending'])->first();
+        $unpaidBillsCount = $bills->whereIn('status', ['unpaid', 'overdue'])->count();
         $pendingBillsCount = $bills->where('status', 'pending')->count();
 
         return view('tenant.dashboard', compact(
             'user',
             'occupancy',
+            'pendingBooking',
             'bills',
             'activeBill',
             'unpaidBillsCount',

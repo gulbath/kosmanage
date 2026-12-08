@@ -22,6 +22,12 @@
                 <span>Manajemen Kamar</span>
             </a>
 
+            <!-- Kelola Penyewa -->
+            <a href="{{ route('owner.tenants.index') }}" 
+               class="flex items-center px-4 py-3 rounded-xl font-medium text-sm transition-all duration-150 {{ request()->routeIs('owner.tenants.*') ? 'bg-indigo-600 text-white font-semibold shadow-md' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}">
+                <span>Kelola Penyewa</span>
+            </a>
+
             <!-- Persetujuan Booking -->
             <a href="{{ route('owner.bookings.index') }}" 
                class="flex items-center px-4 py-3 rounded-xl font-medium text-sm transition-all duration-150 {{ request()->routeIs('owner.bookings.*') ? 'bg-indigo-600 text-white font-semibold shadow-md' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}">

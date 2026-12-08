@@ -7,12 +7,13 @@ use App\Http\Requests\Owner\StoreOccupancyRequest;
 use App\Models\Occupancy;
 use App\Models\Room;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 
 class OccupancyController extends Controller
 {
-   public function index()
+    public function index()
     {
         $occupancies = Occupancy::with(['room', 'user'])->latest()->get();
         $rooms = Room::where('status', 'available')->get();
@@ -24,14 +25,13 @@ class OccupancyController extends Controller
     public function store(StoreOccupancyRequest $request): RedirectResponse
     {
         return DB::transaction(function () use ($request) {
-            $room = Room::findOrFail($request->room_id);
+            $room = Room::lockForUpdate()->findOrFail($request->room_id);
 
             if ($room->status !== 'available') {
                 return back()->withErrors(['room_id' => 'Kamar ini sedang tidak tersedia untuk disewa.']);
             }
 
-            // Buat catatan Okupansi
-            Occupancy::create([
+            $occupancy = Occupancy::create([
                 'room_id' => $room->id,
                 'user_id' => $request->user_id,
                 'agreed_price' => $request->agreed_price,
@@ -39,8 +39,18 @@ class OccupancyController extends Controller
                 'status' => 'active',
             ]);
 
-            // Update status kamar menjadi terisi
             $room->update(['status' => 'occupied']);
+
+            // Tolak pengajuan pending lain untuk kamar yang baru ditempati
+            Occupancy::where('room_id', $room->id)
+                ->where('id', '!=', $occupancy->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'rejected']);
+
+            ActivityLogger::log('Menempatkan penyewa di kamar', $occupancy, [
+                'room_number' => $room->room_number,
+                'user_id' => $occupancy->user_id,
+            ]);
 
             return redirect()->route('owner.rooms.index')->with('success', 'Penyewa berhasil ditempatkan di kamar.');
         });
@@ -48,13 +58,24 @@ class OccupancyController extends Controller
 
     public function checkout(Occupancy $occupancy): RedirectResponse
     {
+        if ($occupancy->status !== 'active') {
+            return back()->with('error', 'Hanya hunian aktif yang dapat diakhiri.');
+        }
+
         return DB::transaction(function () use ($occupancy) {
             $occupancy->update([
                 'status' => 'finished',
                 'end_date' => now()->toDateString(),
             ]);
 
-            $occupancy->room->update(['status' => 'available']);
+            if ($occupancy->room) {
+                $occupancy->room->update(['status' => 'available']);
+            }
+
+            ActivityLogger::log('Mengakhiri masa sewa (checkout)', $occupancy, [
+                'room_id' => $occupancy->room_id,
+                'user_id' => $occupancy->user_id,
+            ]);
 
             return back()->with('success', 'Masa sewa telah diakhiri dan kamar kembali kosong.');
         });

@@ -37,22 +37,18 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('owner.dashboard'));
     }
 
-    public function test_registrasi_publik_selalu_menghasilkan_role_tenant(): void
+    public function test_registrasi_publik_dinonaktifkan(): void
     {
-        $response = $this->post('/register', [
-            'name' => 'Calon Penyewa',
-            'email' => 'calon@tenant.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+        $response = $this->get('/register');
+        $response->assertStatus(404);
+
+        $postResponse = $this->post('/register', [
+            'name' => 'Penyewa Baru',
+            'email' => 'baru@kosmanage.com',
             'phone' => '081234567890',
-            'role' => 'owner',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
         ]);
-
-        $this->assertDatabaseHas('users', [
-            'email' => 'calon@tenant.com',
-            'role' => 'tenant',
-        ]);
-
-        $response->assertRedirect(route('tenant.dashboard'));
+        $postResponse->assertStatus(404);
     }
 }

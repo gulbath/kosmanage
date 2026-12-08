@@ -12,18 +12,8 @@ class Tenant extends Model
 {
     use HasFactory;
 
-    /**
-     * Nama tabel yang terhubung dengan model ini.
-     *
-     * @var string
-     */
     protected $table = 'tenants';
 
-    /**
-     * Atribut yang dapat diisi secara massal (Mass Assignment).
-     *
-     * @var array<int, string>
-     */
     protected $fillable = [
         'user_id',
         'name',
@@ -32,33 +22,19 @@ class Tenant extends Model
         'identity_card',
     ];
 
-    /**
-     * Relasi ke model User (jika penyewa terhubung dengan akun login portal).
-     *
-     * @return BelongsTo
-     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    /**
-     * Relasi ke semua riwayat persewaan / okupansi kamar.
-     *
-     * @return HasMany
-     */
     public function occupancies(): HasMany
     {
-        return $this->hasMany(Occupancy::class);
+        return $this->hasMany(Occupancy::class, 'user_id', 'user_id');
     }
 
-    /**
-     * Helper relasi untuk mengambil data sewa kamar yang sedang aktif saat ini.
-     *
-     * @return HasOne
-     */
     public function activeOccupancy(): HasOne
     {
-        return $this->hasOne(Occupancy::class)->where('is_active', true);
+        return $this->hasOne(Occupancy::class, 'user_id', 'user_id')
+            ->where('status', 'active');
     }
 }

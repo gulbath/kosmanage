@@ -2,104 +2,152 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use App\Models\Room;
-use App\Models\Occupancy;
 use App\Models\Bill;
 use App\Models\Expense;
+use App\Models\Occupancy;
+use App\Models\Room;
+use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
         // 1. Akun Owner
-        $owner = User::create([
-            'name' => 'Budi Pemilik',
-            'email' => 'owner@kosmanage.com',
-            'phone' => '081234567890',
-            'role' => 'owner',
-            'password' => Hash::make('OwnerSecure123!'),
-        ]);
+        $owner = User::firstOrCreate(
+            ['email' => 'owner@kosmanage.com'],
+            [
+                'name' => 'Budi Pemilik',
+                'phone' => '081234567890',
+                'role' => 'owner',
+                'status' => 'active',
+                'email_verified_at' => now(),
+                'password' => 'OwnerSecure123!',
+            ]
+        );
 
         // 2. Akun Tenant
-        $tenant1 = User::create([
-            'name' => 'Andi Penyewa',
-            'email' => 'tenant@kosmanage.com',
-            'phone' => '089876543210',
-            'role' => 'tenant',
-            'password' => Hash::make('TenantSecure123!'),
-        ]);
+        $tenant1 = User::firstOrCreate(
+            ['email' => 'tenant@kosmanage.com'],
+            [
+                'name' => 'Andi Penyewa',
+                'phone' => '089876543210',
+                'role' => 'tenant',
+                'status' => 'active',
+                'email_verified_at' => now(),
+                'password' => 'TenantSecure123!',
+            ]
+        );
 
-        $tenant2 = User::create([
-            'name' => 'Bambang Penyewa',
-            'email' => 'bambang@kosmanage.com',
-            'phone' => '089876543211',
-            'role' => 'tenant',
-            'password' => Hash::make('TenantSecure123!'),
-        ]);
+        $tenant2 = User::firstOrCreate(
+            ['email' => 'bambang@kosmanage.com'],
+            [
+                'name' => 'Bambang Penyewa',
+                'phone' => '089876543211',
+                'role' => 'tenant',
+                'status' => 'active',
+                'email_verified_at' => now(),
+                'password' => 'TenantSecure123!',
+            ]
+        );
 
         // 3. Kamar Kos
-        $room1 = Room::create([
-            'room_number' => 'A-01',
-            'monthly_price' => 1500000.00,
-            'status' => 'occupied',
-            'description' => 'Kasur Springbed, AC, Lemari, Kamar Mandi Dalam',
-        ]);
+        $room1 = Room::firstOrCreate(
+            ['room_number' => 'A-01'],
+            [
+                'type' => 'Deluxe AC',
+                'price' => 1500000,
+                'status' => 'occupied',
+                'description' => 'Kamar luas menghadap taman dengan fasilitas lengkap.',
+                'facilities' => 'Kasur Springbed, AC, Lemari, Kamar Mandi Dalam',
+            ]
+        );
 
-        $room2 = Room::create([
-            'room_number' => 'A-02',
-            'price' => 1200000.00,
-            'status' => 'occupied',
-            'description' => 'Kasur Springbed, Kipas Angin, Kamar Mandi Luar',
-        ]);
+        $room2 = Room::firstOrCreate(
+            ['room_number' => 'A-02'],
+            [
+                'type' => 'Standard Kipas',
+                'price' => 1200000,
+                'status' => 'occupied',
+                'description' => 'Kamar nyaman dan ekonomis untuk harian atau bulanan.',
+                'facilities' => 'Kasur Springbed, Kipas Angin, Kamar Mandi Luar',
+            ]
+        );
 
-        Room::create([
-            'room_number' => 'A-03',
-            'price' => 1500000.00,
-            'status' => 'available',
-            'description' => 'Kasur Springbed, AC, Lemari, Kamar Mandi Dalam',
-        ]);
+        Room::firstOrCreate(
+            ['room_number' => 'A-03'],
+            [
+                'type' => 'Deluxe AC',
+                'price' => 1500000,
+                'status' => 'available',
+                'description' => 'Kamar lantai 2 siap huni dengan sirkulasi udara baik.',
+                'facilities' => 'Kasur Springbed, AC, Lemari, Kamar Mandi Dalam',
+            ]
+        );
 
         // 4. Penempatan Kamar (Occupancy)
-        $occ1 = Occupancy::create([
-            'room_id' => $room1->id,
-            'tenant_id' => $tenant1->id,
-            'start_date' => '2026-10-01',
-            'status' => 'active',
-        ]);
+        $occ1 = Occupancy::firstOrCreate(
+            [
+                'room_id' => $room1->id,
+                'user_id' => $tenant1->id,
+                'status' => 'active',
+            ],
+            [
+                'agreed_price' => $room1->price,
+                'start_date' => '2026-10-01',
+            ]
+        );
 
-        $occ2 = Occupancy::create([
-            'room_id' => $room2->id,
-            'tenant_id' => $tenant2->id,
-            'start_date' => '2026-11-01',
-            'status' => 'active',
-        ]);
+        $occ2 = Occupancy::firstOrCreate(
+            [
+                'room_id' => $room2->id,
+                'user_id' => $tenant2->id,
+                'status' => 'active',
+            ],
+            [
+                'agreed_price' => $room2->price,
+                'start_date' => '2026-11-01',
+            ]
+        );
 
         // 5. Tagihan (Bills)
-        Bill::create([
-            'occupancy_id' => $occ1->id,
-            'period' => '2026-11',
-            'amount' => 1500000.00,
-            'due_date' => '2026-11-10',
-            'status' => 'unpaid',
-        ]);
+        Bill::firstOrCreate(
+            ['bill_number' => 'INV-202611-A01'],
+            [
+                'occupancy_id' => $occ1->id,
+                'user_id' => $tenant1->id,
+                'period_month' => 11,
+                'period_year' => 2026,
+                'amount' => 1500000,
+                'due_date' => '2026-11-10',
+                'status' => 'unpaid',
+            ]
+        );
 
-        Bill::create([
-            'occupancy_id' => $occ2->id,
-            'period' => '2026-11',
-            'amount' => 1200000.00,
-            'due_date' => '2026-11-10',
-            'status' => 'unpaid',
-        ]);
+        Bill::firstOrCreate(
+            ['bill_number' => 'INV-202611-A02'],
+            [
+                'occupancy_id' => $occ2->id,
+                'user_id' => $tenant2->id,
+                'period_month' => 11,
+                'period_year' => 2026,
+                'amount' => 1200000,
+                'due_date' => '2026-11-10',
+                'status' => 'unpaid',
+            ]
+        );
 
         // 6. Pengeluaran Operasional
-        Expense::create([
-            'description' => 'Pembayaran Listrik & Air Area Publik',
-            'amount' => 350000.00,
-            'expense_date' => '2026-11-02',
-            'created_by' => $owner->id,
-        ]);
+        Expense::firstOrCreate(
+            [
+                'category' => 'Utilitas',
+                'expense_date' => '2026-11-02',
+                'description' => 'Pembayaran Listrik & Air Area Publik',
+            ],
+            [
+                'amount' => 350000,
+                'created_by' => $owner->id,
+            ]
+        );
     }
 }
